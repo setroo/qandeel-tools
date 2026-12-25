@@ -206,6 +206,10 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
 .micons{display:inline-flex;color:#37517a}
 .tool .ico,.btn .ico{margin-left:2px}
 
+.ubar{height:6px;background:#e3eaf4;border-radius:99px;overflow:hidden;margin:7px 0 5px}
+.ubar i{display:block;height:100%;background:var(--accent);width:0}
+.ubar.empty{background:#eef2f8}
+
 </style>
 </head>
 <body>
@@ -517,6 +521,36 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     return n;
   }
 
+  var UNIT_KEY = {};
+  ALL.forEach(function (q) { UNIT_KEY[q.id] = q.subject + '|' + q.unit; });
+
+  /* تقدم الوحدة: كل سؤال بيتحسب مرة واحدة بس، من المحاولات المحفوظة */
+  function unitStats(subject, unitName, ids) {
+    var key = subject + '|' + unitName;
+    var seen = {}, done = 0;
+    hist.forEach(function (a) {
+      (a.items || []).forEach(function (it) {
+        if (seen[it.qid]) return;
+        if (UNIT_KEY[it.qid] !== key) return;
+        seen[it.qid] = 1; done++;
+      });
+    });
+    var now = Date.now(), due = 0;
+    ids.forEach(function (id) { var s = srs[id]; if (s && s.due && s.due <= now) due++; });
+    return { done: done, total: ids.length, due: due };
+  }
+
+  function unitBar(st) {
+    if (!st.done) {
+      return '<div class="ubar empty"><i style="width:0%"></i></div>' +
+        '<span class="ucount">لسه ما بدأتش' + (st.due ? ' · ' + st.due + ' مراجعة مستحقة' : '') + '</span>';
+    }
+    var pct = Math.round(st.done / st.total * 100);
+    return '<div class="ubar"><i style="width:' + pct + '%"></i></div>' +
+      '<span class="ucount">' + st.done + ' من ' + st.total + ' سؤال' +
+      (st.due ? ' · <b style="color:var(--accent)">' + st.due + ' مراجعة مستحقة</b>' : '') + '</span>';
+  }
+
   function renderHome() {
     var h = '';
     var totalQ = ALL.length;
@@ -553,12 +587,13 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     SUBJECTS.forEach(function (s, si) {
       var count = 0, units = '';
       s.units.forEach(function (u) {
-        var n = normalIds(u.ids).length; count += n;
+        var nIds = normalIds(u.ids), n = nIds.length; count += n;
         var isMock = /امتحان\s*تجريبي/.test(u.name);
+        var st = unitStats(s.name, u.name, nIds);
         units += '<button class="unit" onclick="APP.pickUnit(' + si + ',\'' + u.name.replace(/'/g, "\\'") + '\')">' +
           '<span style="font-size:19px">' + (isMock ? ic('doc',19) : ic('bookopen',19)) + '</span>' +
-          '<span class="grow"><span class="uname">' + esc(u.name) + '</span><br>' +
-          '<span class="ucount">' + n + ' سؤال</span></span>' +
+          '<span class="grow"><span class="uname">' + esc(u.name) + '</span>' +
+          unitBar(st) + '</span>' +
           '<span class="chev">' + ic('chevleft',17) + '</span></button>';
       });
       var icons = { 'رياضيات': ic('plus',22), 'عربي': ic('book',22), 'علوم': ic('waves',22) };
