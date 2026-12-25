@@ -712,7 +712,7 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
 
     var h = '<div class="row between" style="padding:6px 2px 0">' +
       '<div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(draft.title) + '</div>' +
-      '<div class="small" style="font-weight:800">سؤال ' + (draft.idx + 1) + ' من ' + n + '</div></div>' +
+      '<div class="small" style="font-weight:800;white-space:nowrap;flex:0 0 auto">سؤال ' + (draft.idx + 1) + ' من ' + n + '</div></div>' +
       '<div class="progress"><i style="width:' + Math.round(answered / n * 100) + '%"></i></div>' +
       '<div class="card" style="margin-top:12px">';
 
@@ -746,9 +746,9 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
         '<button class="tool" id="micBtn" onclick="APP.mic()">' + ic('mic',17) + ' اكتب بالصوت</button>' +
         '<button class="tool" onclick="APP.readQ()">' + ic('speaker',17) + ' اقرا لي السؤال</button>' +
         '</div>' +
-        '<div id="micNote"></div>';
+        '<div id="micNote"></div><div id="speakNote"></div>';
     }
-    if (q.type === 'mcq') h += '<div class="tools-row"><button class="tool" onclick="APP.readQ()">' + ic('speaker',17) + ' اقرا لي السؤال</button></div>';
+    if (q.type === 'mcq') h += '<div class="tools-row"><button class="tool" onclick="APP.readQ()">' + ic('speaker',17) + ' اقرا لي السؤال</button></div><div id="speakNote"></div>';
     h += '</div>';
 
     $('scr-session').innerHTML = h;
@@ -881,7 +881,11 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   }
   function readQ() {
     var q = curQ(); if (!q) return;
-    if (!window.speechSynthesis) { alert('القراءة الصوتية مش مدعومة في المتصفح ده.'); return; }
+    var sn = document.getElementById('speakNote'); if (sn) sn.innerHTML = '';
+    if (!window.speechSynthesis) {
+      if (sn) sn.innerHTML = '<div class="notice bad">القراءة الصوتية مش مدعومة في المتصفح ده.</div>';
+      return;
+    }
     try { window.speechSynthesis.cancel(); } catch (e) {}
     var txt = speakText(q.text);
     if (q.type === 'mcq' && q.options) {
@@ -889,7 +893,11 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     }
     var u = new SpeechSynthesisUtterance(txt);
     var v = pickArabicVoice();
-    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'ar-EG'; }
+    if (v) { u.voice = v; u.lang = v.lang; }
+    else {
+      u.lang = 'ar-EG';
+      if (sn) sn.innerHTML = '<div class="notice">مفيش صوت عربي مثبّت على الجهاز، فالصوت ممكن يطلع غريب. نزّل صوت عربي من إعدادات الجهاز (Google TTS ← العربية).</div>';
+    }
     u.rate = 0.92;
     window.speechSynthesis.speak(u);
   }
