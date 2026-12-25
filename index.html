@@ -210,6 +210,12 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
 .ubar i{display:block;height:100%;background:var(--accent);width:0}
 .ubar.empty{background:#eef2f8}
 
+.kwbox{margin-top:10px;background:#f7f9fc;border:1px solid #e7edf6;border-radius:12px;padding:10px 12px}
+.kwchips{display:flex;flex-wrap:wrap;gap:6px}
+.kw{font-size:13px;border-radius:999px;padding:3px 9px;font-weight:600}
+.kw.ok{background:var(--ok-bg);color:var(--ok)}
+.kw.miss{background:#eef2f8;color:#7b8aa0;text-decoration:line-through}
+
 </style>
 </head>
 <body>
@@ -374,20 +380,72 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   }
   function sameAnswer(input, answer) {
     if (!input || !answer) return false;
-    var av = keyVariants(answer), uv = keyVariants(input);
-    for (var i = 0; i < uv.length; i++) if (av.indexOf(uv[i]) !== -1) return true;
-    var an = asNum(av[0]), un = asNum(uv[0]);
-    if (an !== null && un !== null && Math.abs(an - un) < 1e-9) return true;
+    var parts = answerParts(answer);
+    for (var p = 0; p < parts.length; p++) {
+      var av = keyVariants(parts[p]), uv = keyVariants(input);
+      for (var i = 0; i < uv.length; i++) if (av.indexOf(uv[i]) !== -1) return true;
+      var an = asNum(av[0]), un = asNum(uv[0]);
+      if (an !== null && un !== null && Math.abs(an - un) < 1e-9) return true;
+    }
     return false;
+  }
+  /* صيغ الإجابة: لو النموذج فيه أكتر من صيغة قصيرة (بـ / أو ، أو «أو») كلها تتقبل.
+     لو أي جزء طويل، بنتعامل مع الإجابة كلها كوحدة واحدة. */
+  function answerParts(ans) {
+    var s = String(ans == null ? '' : ans);
+    var raw = s.split(/\s*\/\s*|\s+أو\s+|\s+او\s+|\s*،\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (raw.length < 2) return [s];
+    var allShort = raw.every(function (x) { var t = norm(x).split(' ').filter(Boolean); return t.length <= 3 && norm(x).length <= 40; });
+    return allShort ? raw : [s];
   }
   function isAutoWritten(q) {
     if (q.type !== 'written') return false;
-    var a = norm(q.answer);
-    if (!a) return false;
-    var toks = a.split(' ').filter(Boolean);
-    if (toks.length === 1 && a.length <= 34) return true;
-    if (toks.length <= 4 && a.length <= 24) return true;
+    var parts = answerParts(q.answer);
+    for (var i = 0; i < parts.length; i++) {
+      var a = norm(parts[i]);
+      if (!a) continue;
+      var toks = a.split(' ').filter(Boolean);
+      if (toks.length <= 3 && a.length <= 40) return true;
+    }
     return false;
+  }
+
+  /* كلمات الوقف العربي */
+  var STOPW = {};
+  ('من في على الذي التي هو هي أن ان إن ثم و أو او عن إلى الى ما لا قد كان كانت هذا هذه ذلك تلك كل بين بعد قبل حتى إذا اذا كما لكن بل عند لدى مع هم هن أنا نحن يا أي أيضا ايضا هما أنت الا إلا فيه فيها منه منها له لها به بها وما ولا غير كذلك مثل حيث').split(' ').forEach(function (w) { if (w) STOPW[norm(w)] = 1; });
+
+  function keywordsOf(answer) {
+    var t = norm(answer).replace(/[{}()\[\]«»"]/g, ' ');
+    var toks = t.split(' ').filter(function (w) {
+      if (w.length < 3) return false;
+      if (STOPW[w]) return false;
+      if (/^[0-9.]+$/.test(w)) return false;
+      return true;
+    });
+    var seen = {}, out = [];
+    toks.forEach(function (w) {
+      var k = w.replace(/^ال/, '');
+      if (k.length < 3) return;
+      if (!seen[k]) { seen[k] = 1; out.push(k); }
+    });
+    return out.slice(0, 8);
+  }
+  function keywordStats(q, v) {
+    var kws = keywordsOf(q.answer);
+    if (!kws.length) return null;
+    var sNorm = ' ' + norm(v || '').split(' ').map(function (w) { return w.replace(/^ال/, ''); }).join(' ') + ' ';
+    var hit = [], miss = [];
+    kws.forEach(function (k) { if (sNorm.indexOf(k) !== -1) hit.push(k); else miss.push(k); });
+    return { total: kws.length, hit: hit.length, hitList: hit, missList: miss };
+  }
+  function kwBox(q, v) {
+    var st = keywordStats(q, v);
+    if (!st) return '';
+    var h = '<div class="kwbox"><b>كتبت ' + st.hit + ' من ' + st.total + ' كلمات مفتاحية</b>' +
+      '<div class="small muted" style="margin:2px 0 7px">مؤشر للقرب من الإجابة، مش درجة، ومش بيتحسب في النسبة.</div><div class="kwchips">';
+    st.hitList.forEach(function (k) { h += '<span class="kw ok">' + esc(k) + '</span>'; });
+    st.missList.forEach(function (k) { h += '<span class="kw miss">' + esc(k) + '</span>'; });
+    return h + '</div></div>';
   }
   function isAuto(q) { return q.type === 'mcq' || isAutoWritten(q); }
   function correctOf(q) { return q.type === 'mcq' ? String(q.answer) : String(q.answer); }
@@ -572,6 +630,13 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
         '<button class="btn primary" onclick="APP.resume()">استكمال</button>' +
         '<button class="btn ghost" onclick="APP.restartDraft()">ابدأ من الأول</button>' +
         '</div></div>';
+    }
+
+    if (hist[0]) {
+      var lr = hist[0];
+      h += '<div class="card small" style="display:flex;gap:10px;align-items:center;justify-content:space-between">' +
+        '<span>آخر نتيجة: <b>' + lr.correct + ' من ' + lr.total + '</b> — ' + esc(lr.subject) + '</span>' +
+        '<button class="btn small ghost" onclick="APP.openLastResult()">افتحها</button></div>';
     }
 
     var due = dueIds();
@@ -977,6 +1042,7 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     var msg = empty ? 'فيه ' + empty + ' سؤال من غير إجابة وهيتحسبوا غلط. تسلّم كده؟' : 'متأكد من التسليم النهائي؟';
     if (!confirm(msg)) return;
     stopTimer();
+    regradeMode = false;
     gradingQueue = draft.qids.filter(function (id) { return !isAuto(BY_ID[id]); });
     gradingIdx = 0;
     draft.status = 'grading';
@@ -986,17 +1052,48 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   }
 
   /* ===== تصحيح المقالي الذاتي ===== */
+  var regradeMode = false;
+
+  function itemOf(rec, qid) {
+    for (var i = 0; i < rec.items.length; i++) if (rec.items[i].qid === qid) return rec.items[i];
+    return null;
+  }
+  function recompute(rec) {
+    var n = 0; rec.lessons = {};
+    rec.items.forEach(function (it) {
+      if (it.ok) n++;
+      var q = BY_ID[it.qid];
+      if (!rec.lessons[q.lesson]) rec.lessons[q.lesson] = { wrong: 0, total: 0 };
+      rec.lessons[q.lesson].total++;
+      if (!it.ok) rec.lessons[q.lesson].wrong++;
+    });
+    rec.correct = n;
+  }
+  function regrade() {
+    if (!lastResult) { homeFallback(); return; }
+    regradeMode = true;
+    gradingQueue = lastResult.items.filter(function (it) { return !it.auto; }).map(function (it) { return it.qid; });
+    gradingIdx = 0;
+    if (!gradingQueue.length) { alert('كل أسئلة المحاولة دي بتتصحح أوتوماتيك، مفيش مقالي تعدّله.'); return; }
+    go('grading');
+  }
+
   function renderGrading() {
-    if (!draft) { homeFallback(); return; }
-    if (gradingIdx >= gradingQueue.length) { finalize(); return; }
-    var id = gradingQueue[gradingIdx], q = BY_ID[id], a = draft.answers[id] || {};
-    var h = '<div class="card"><div class="small muted">تصحيح المقالي — ' + (gradingIdx + 1) + ' من ' + gradingQueue.length + '</div>' +
+    if (!draft && !regradeMode) { homeFallback(); return; }
+    if (gradingIdx >= gradingQueue.length) { if (regradeMode) { regradeMode = false; go('result'); } else finalize(); return; }
+    var id = gradingQueue[gradingIdx], q = BY_ID[id];
+    var ansText = '', curSelf = null;
+    if (regradeMode && lastResult) { var it0 = itemOf(lastResult, id); if (it0) { ansText = it0.v; curSelf = it0.self; } }
+    else { var a0 = draft.answers[id] || {}; ansText = a0.v; curSelf = a0.self; }
+    var curMark = curSelf === 'ok' ? 'صح' : (curSelf === 'bad' ? 'غلط' : '');
+    var h = '<div class="card"><div class="small muted">' + (regradeMode ? 'تعديل التصحيح' : 'تصحيح المقالي') + ' — ' + (gradingIdx + 1) + ' من ' + gradingQueue.length + '</div>' +
       '<h2 style="margin:4px 0 8px">قارن إجابتك بالإجابة النموذجية</h2>' +
-      '<div class="small muted">مش هتتحسب صح غير لو انت اللي قلت صح.</div></div>';
+      '<div class="small muted">مش هتتحسب صح غير لو انت اللي قلت صح.' + (curMark ? ' تصحيحك الحالي: ' + curMark + '.' : '') + '</div></div>';
     h += '<div class="card"><div class="qmeta"><span class="chip">' + esc(q.lesson) + '</span></div>' +
       '<div class="qtext" style="font-size:17px">' + fmt(q.text) + '</div>' +
       '<div class="small muted" style="margin-bottom:4px">إجابتك:</div>' +
-      '<div class="ansbox">' + (a.v ? esc(a.v) : '<span class="muted">مفيش إجابة</span>') + '</div>' +
+      '<div class="ansbox">' + (ansText ? esc(ansText) : '<span class="muted">مفيش إجابة</span>') + '</div>' +
+      kwBox(q, ansText) +
       '<div class="small muted" style="margin:10px 0 4px">الإجابة النموذجية:</div>' +
       '<div class="ansbox model">' + fmt(q.answer) + '</div></div>';
     h += '<div class="card"><div class="btn-row">' +
@@ -1008,6 +1105,19 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   }
   function selfGrade(v) {
     var id = gradingQueue[gradingIdx];
+    if (regradeMode && lastResult) {
+      var it = itemOf(lastResult, id);
+      if (it) {
+        it.self = v === 'ok' ? 'ok' : (v === 'bad' ? 'bad' : 'skip');
+        it.ok = (v === 'ok');
+        recompute(lastResult);
+        saveHist();
+      }
+      gradingIdx++;
+      if (gradingIdx >= gradingQueue.length) { regradeMode = false; go('result'); }
+      else go('grading');
+      return;
+    }
     var a = draft.answers[id] || {};
     a.self = v === 'ok' ? 'ok' : (v === 'bad' ? 'bad' : 'skip');
     draft.answers[id] = a;
@@ -1094,8 +1204,13 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
       h += '<div class="card small muted">منها ' + r.selfCount + ' أسئلة مقالية صححتها بنفسك، و' + r.autoCount + ' اتصححوا أوتوماتيك.</div>';
     }
 
+    var hasSelf = r.items.filter(function (i) { return !i.auto; }).length;
     h += '<div class="card">';
-    if (wrongItems.length) h += '<button class="btn primary" onclick="APP.retryWrong()">' + ic('refresh',17) + ' إعادة الغلطات بس (' + wrongItems.length + ')</button>';
+    if (hasSelf) {
+      h += '<button class="btn primary" onclick="APP.regrade()">' + ic('check',17) + ' صحّح إجاباتي (المقالي)</button>' +
+        '<div class="small muted" style="margin:6px 0 10px">لو غلطت في تصحيح سؤال مقالي، اضغط هنا وعدّل. الدرجة بتتحدّث فورًا.</div>';
+    }
+    if (wrongItems.length) h += '<button class="btn ' + (hasSelf ? 'ghost' : 'primary') + '" onclick="APP.retryWrong()">' + ic('refresh',17) + ' إعادة الغلطات بس (' + wrongItems.length + ')</button>';
     h += '<button class="btn ghost" style="margin-top:8px" onclick="APP.toggleKey()">' + ic('eye',17) + ' مراجعة الإجابات</button>' +
       '<button class="btn accent" style="margin-top:8px" onclick="APP.shareWA()">' + ic('share',17) + ' ابعت النتيجة لبابا</button>' +
       '<button class="btn ghost" style="margin-top:8px" onclick="APP.go(\'home\')">الرئيسية</button></div>' +
@@ -1109,14 +1224,28 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   function toggleKey() {
     var box = $('keyBox'); if (!box) return;
     if (box.innerHTML) { box.innerHTML = ''; return; }
-    var r = lastResult, h = '<div class="card"><b>مراجعة الإجابات</b><div class="small muted" style="margin:4px 0 8px">إجابتك والصح/الغلط. الإجابة النموذجية بتظهر للمقالي بس.</div>';
+    var r = lastResult;
+    var nAuto = 0, nKw = 0, nManual = 0;
+    r.items.forEach(function (it) {
+      if (it.auto) { nAuto++; return; }
+      if (keywordStats(BY_ID[it.qid], it.v)) nKw++; else nManual++;
+    });
+    var h = '<div class="card"><b>مراجعة الإجابات</b>' +
+      '<div class="small muted" style="margin:4px 0 8px">إجابتك والصح/الغلط. الإجابة النموذجية بتظهر للمقالي بس.</div>' +
+      '<div class="kv"><span>تصحيح تلقائي</span><b>' + nAuto + '</b></div>' +
+      '<div class="kv"><span>مقالي · كلمات مفتاحية</span><b>' + nKw + '</b></div>' +
+      '<div class="kv"><span>مقالي · تصحيح يدوي</span><b>' + nManual + '</b></div></div>';
     r.items.forEach(function (it, i) {
       var q = BY_ID[it.qid];
+      var hasKw = !it.auto && !!keywordStats(q, it.v);
+      var tag = it.auto ? 'تصحيح تلقائي' : (hasKw ? 'مقالي · كلمات مفتاحية' : 'مقالي · تصحيح يدوي');
       h += '<div style="padding:10px 0;border-bottom:1px dashed #e6ecf5">' +
-        '<div class="small" style="font-weight:700">' + (i + 1) + '. ' + esc(q.text.slice(0, 110)) + (q.text.length > 110 ? '…' : '') + '</div>' +
+        '<div class="row between"><div class="small" style="font-weight:700">' + (i + 1) + '. ' + esc(q.text.slice(0, 110)) + (q.text.length > 110 ? '…' : '') + '</div>' +
+        '<span class="chip" style="flex:0 0 auto">' + tag + '</span></div>' +
         '<div class="small" style="margin-top:4px">إجابتك: <b>' + (it.v ? esc(it.v) : '—') + '</b> ' +
         '<span style="color:' + (it.ok ? 'var(--ok)' : 'var(--bad)') + ';font-weight:800">' + (it.ok ? ic('check',15) : ic('cross',15)) + '</span></div>';
       if (q.type !== 'mcq') h += '<div class="small" style="margin-top:4px;color:#14663a">الإجابة النموذجية: ' + fmt(q.answer) + '</div>';
+      if (hasKw) h += kwBox(q, it.v);
       h += '</div>';
     });
     h += '</div>';
@@ -1172,6 +1301,12 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
 
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return 'h' + h.toString(36); }
   function getPin() { return load(K.pin, null); }
+
+  function openLastResult() {
+    if (!hist[0]) { homeFallback(); return; }
+    lastResult = hist[0];
+    go('result');
+  }
 
   function openParent() {
     parentPinOk = false;
@@ -1308,15 +1443,20 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     h += '<div class="card"><div class="small muted" style="margin-bottom:8px">اضغط على أي سؤال تشوف إجابته والإجابة الصح. للمقالي اللي صححه بنفسه تقدر تعدّل التصحيح.</div>';
     a.items.forEach(function (it, i) {
       var q = BY_ID[it.qid];
-      h += '<div style="padding:10px 0;border-bottom:1px dashed #e6ecf5">' +
-        '<div class="small" style="font-weight:700">' + (i + 1) + '. ' + esc(q.text.slice(0, 120)) + (q.text.length > 120 ? '…' : '') + '</div>' +
-        '<div class="tiny muted" style="margin-top:2px">' + esc(q.lesson) + ' · ' + (it.auto ? 'تصحيح أوتوماتيك' : 'تصحيح ذاتي') + '</div>' +
-        '<div class="small" style="margin-top:4px">إجابته: <b>' + (it.v ? esc(it.v) : '—') + '</b></div>' +
-        '<div class="small" style="color:#14663a">الصح: ' + fmt(q.answer) + '</div>' +
-        '<div class="row" style="margin-top:6px;gap:8px">' +
-        '<span class="chip" style="background:' + (it.ok ? 'var(--ok-bg);color:var(--ok)' : 'var(--bad-bg);color:var(--bad)') + '">' + (it.ok ? 'صح' : 'غلط') + '</span>' +
-        (!it.auto ? '<button class="btn small ghost" onclick="APP.override(\'' + it.qid + '\',true)">خليها صح</button>' +
-          '<button class="btn small ghost" onclick="APP.override(\'' + it.qid + '\',false)">خليها غلط</button>' : '') +
+      var hasKw = !it.auto && !!keywordStats(q, it.v);
+      h += '<div style="padding:12px 0;border-bottom:1px dashed #e6ecf5">' +
+        '<div class="row between"><div class="small" style="font-weight:700">' + (i + 1) + '. ' + esc(q.text.slice(0, 120)) + (q.text.length > 120 ? '…' : '') + '</div>' +
+        '<span class="chip" style="flex:0 0 auto">' + (it.auto ? 'تصحيح تلقائي' : 'مقالي') + '</span></div>' +
+        '<div class="tiny muted" style="margin-top:2px">' + esc(q.lesson) + '</div>' +
+        '<div class="small muted" style="margin:8px 0 3px">إجابة عبد الرحمن:</div>' +
+        '<div class="ansbox">' + (it.v ? esc(it.v) : '<span class="muted">مفيش إجابة</span>') + '</div>' +
+        '<div class="small muted" style="margin:8px 0 3px">الإجابة النموذجية:</div>' +
+        '<div class="ansbox model">' + fmt(q.answer) + '</div>' +
+        (hasKw ? kwBox(q, it.v) : '') +
+        '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' +
+        '<span class="chip" style="background:' + (it.ok ? 'var(--ok-bg);color:var(--ok)' : 'var(--bad-bg);color:var(--bad)') + '">' + (it.ok ? 'الحالي: صح' : 'الحالي: غلط') + '</span>' +
+        (!it.auto ? '<button class="btn small ghost" onclick="APP.override(\'' + it.qid + '\',true)">' + ic('check',15) + ' صح</button>' +
+          '<button class="btn small ghost" onclick="APP.override(\'' + it.qid + '\',false)">' + ic('cross',15) + ' غلط</button>' : '') +
         '</div></div>';
     });
     h += '</div><button class="btn ghost" onclick="APP.parentTab(\'attempts\')">رجوع</button>';
@@ -1428,10 +1568,10 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     toggleSubject: toggleSubject, pickUnit: pickUnit, pickMockAll: pickMockAll, pickGroup: pickGroup,
     startSession: startSession, choose: choose, typeAns: typeAns, next: next, prev: prev, jump: jump,
     openGrid: openGrid, closeGrid: closeGrid, openReview: openReview, submit: submit,
-    selfGrade: selfGrade, mic: mic, readQ: readQ, toggleKey: toggleKey, retryWrong: retryWrong,
+    selfGrade: selfGrade, mic: mic, readQ: readQ, toggleKey: toggleKey, retryWrong: retryWrong, regrade: regrade,
     shareWA: shareWA, startReview: startReview,
     openParent: openParent, setPin: setPin, checkPin: checkPin, parentTab: parentTab,
-    shareApp: shareApp, remindWA: remindWA,
+    shareApp: shareApp, remindWA: remindWA, openLastResult: openLastResult,
     openAttempt: openAttempt, override: override, keyList: keyList, changePin: changePin, wipe: wipe,
     _dbg: function () { return { draft: draft, hist: hist, srs: srs, ui: ui }; }
   };
