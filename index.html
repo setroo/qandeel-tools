@@ -580,8 +580,8 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     if (imgIds.length || txtIds.length) {
       h += '<div class="card"><b>' + ic('box',18) + ' مجموعات مستبعدة من الجلسات العادية</b>' +
         '<div class="small muted" style="margin:6px 0 4px">مش بتظهر في الجلسات لحد ما تكتمل.</div>';
-      if (imgIds.length) h += '<button class="unit" onclick="APP.pickGroup(\'img\')"><span class="micons">' + ic('image',19) + '</span><span class="grow"><span class="uname">محتاجة رسمة</span><br><span class="ucount">' + imgIds.length + ' سؤال — مستنية الصور</span></span><span class="chev">‹</span></button>';
-      if (txtIds.length) h += '<button class="unit" onclick="APP.pickGroup(\'txt\')"><span class="micons">' + ic('doc',19) + '</span><span class="grow"><span class="uname">محتاجة نص قراءة أو قصيدة</span><br><span class="ucount">' + txtIds.length + ' سؤال — النص مش في الملف</span></span><span class="chev">‹</span></button>';
+      if (imgIds.length) h += '<button class="unit" onclick="APP.pickGroup(\'img\')"><span class="micons">' + ic('image',19) + '</span><span class="grow"><span class="uname">محتاجة رسم</span><br><span class="ucount">' + imgIds.length + ' سؤال — الطالب يرسم بنفسه</span></span><span class="chev">' + ic('chevleft',17) + '</span></button>';
+      if (txtIds.length) h += '<button class="unit" onclick="APP.pickGroup(\'txt\')"><span class="micons">' + ic('doc',19) + '</span><span class="grow"><span class="uname">محتاجة نص قراءة أو قصيدة</span><br><span class="ucount">' + txtIds.length + ' سؤال — النص مش في الملف</span></span><span class="chev">' + ic('chevleft',17) + '</span></button>';
       h += '</div>';
     }
 
