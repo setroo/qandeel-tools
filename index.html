@@ -321,8 +321,8 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function clock(sec) {
     sec = Math.max(0, Math.round(sec));
-    var m = Math.floor(sec / 60), s = sec % 60;
-    return pad2(m) + ':' + pad2(s);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return (h ? h + ':' + pad2(m) : pad2(m)) + ':' + pad2(s);
   }
   function arNum(n) { return String(n); }
   function dateStr(ts) {
