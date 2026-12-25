@@ -260,6 +260,11 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     SUBJECTS.push({ name: s.subject, units: units });
   });
 
+  /* أسئلة معلّمة needs_image لكن بياناتها كلها في نص السؤال: بترجع للتطبيق.
+     اللي فاضل محتاج رسم فعلي (رسم تمثيل بياني) فبيفضل مستبعد. */
+  var DRAWING_ONLY = { 'math-u3-024': 1, 'math-u3-026': 1 };
+  function isExcludedImage(q) { return !!q.needsImage && !!DRAWING_ONLY[q.id]; }
+
   function subjOf(name) { for (var i = 0; i < SUBJECTS.length; i++) if (SUBJECTS[i].name === name) return SUBJECTS[i]; return null; }
 
   /* ---------- التخزين ---------- */
@@ -494,7 +499,7 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     });
     return ids;
   }
-  function eligible(id) { var q = BY_ID[id]; return q && !q.needsImage && !q.needsText; }
+  function eligible(id) { var q = BY_ID[id]; return q && !isExcludedImage(q) && !q.needsText; }
   function normalIds(ids) { return ids.filter(eligible); }
 
   function dueIds() {
@@ -570,7 +575,7 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
       '<b>' + ic('target',18) + ' امتحان تجريبي شامل</b><div class="small muted" style="margin:4px 0 10px">أسئلة الامتحانات التجريبية في المواد التلاتة، بوقت.</div>' +
       '<button class="btn primary" onclick="APP.pickMockAll()">ابدأ الامتحان الشامل</button></div>';
 
-    var imgIds = ALL.filter(function (q) { return q.needsImage; }).map(function (q) { return q.id; });
+    var imgIds = ALL.filter(function (q) { return isExcludedImage(q); }).map(function (q) { return q.id; });
     var txtIds = ALL.filter(function (q) { return q.needsText; }).map(function (q) { return q.id; });
     if (imgIds.length || txtIds.length) {
       h += '<div class="card"><b>' + ic('box',18) + ' مجموعات مستبعدة من الجلسات العادية</b>' +
@@ -612,13 +617,13 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     renderPicker(); go('picker');
   }
   function pickGroup(kind) {
-    var ids = ALL.filter(function (q) { return kind === 'img' ? q.needsImage : q.needsText; }).map(function (q) { return q.id; });
+    var ids = ALL.filter(function (q) { return kind === 'img' ? isExcludedImage(q) : q.needsText; }).map(function (q) { return q.id; });
     pending = {
-      title: kind === 'img' ? 'محتاجة رسمة' : 'محتاجة نص قراءة أو قصيدة',
-      subject: 'مجموعة مستبعدة', unit: kind === 'img' ? 'محتاجة رسمة' : 'محتاجة نص',
+      title: kind === 'img' ? 'محتاجة رسم' : 'محتاجة نص قراءة أو قصيدة',
+      subject: 'مجموعة مستبعدة', unit: kind === 'img' ? 'محتاجة رسم' : 'محتاجة نص',
       ids: ids, mode: 'group',
       warn: kind === 'img'
-        ? 'الأسئلة دي محتاجة رسمة/شكل مش موجود في الملف. السؤال بيوصف الشكل، لكن الأفضل تتأجل لحد ما الصور تيجي.'
+        ? 'الأسئلة دي بتطلب من الطالب يرسم تمثيل بياني بنفسه، والتطبيق مش بياخد رسم. حلّها على ورق أحسن.'
         : 'الأسئلة دي محتاجة نص قراءة أو قصيدة مش موجود في الملف، فمش هتقدر تجاوبها صح. دي للمراجعة مع الكتاب.'
     };
     renderPicker(); go('picker');
@@ -730,6 +735,9 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
       h += '<div class="passage"><div class="ptitle">' + esc(pt) + '</div>' + fmt(ptext) + '</div>';
     }
     h += '<div class="qtext">' + fmt(q.text) + '</div>';
+    if (q.needsImage && q.imageNote) {
+      h += '<div class="passage" style="max-height:none"><div class="ptitle">وصف الشكل</div>' + fmt(q.imageNote) + '</div>';
+    }
 
     if (q.type === 'mcq') {
       var letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
@@ -1324,7 +1332,7 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   function parentSettings() {
     return '<div class="card"><b>إعدادات</b>' +
       '<div class="kv"><span>الأسئلة في التطبيق</span><b>' + ALL.length + '</b></div>' +
-      '<div class="kv"><span>محتاجة رسمة (مستبعدة)</span><b>' + ALL.filter(function (q) { return q.needsImage; }).length + '</b></div>' +
+      '<div class="kv"><span>محتاجة رسم (مستبعدة)</span><b>' + ALL.filter(function (q) { return isExcludedImage(q); }).length + '</b></div>' +
       '<div class="kv"><span>محتاجة نص قراءة (مستبعدة)</span><b>' + ALL.filter(function (q) { return q.needsText; }).length + '</b></div>' +
       '<button class="btn ghost" style="margin-top:12px" onclick="APP.changePin()">تغيير الرقم السري</button>' +
       '<button class="btn danger" style="margin-top:8px" onclick="APP.wipe()">مسح كل البيانات (المحاولات والتقدم)</button></div>';
