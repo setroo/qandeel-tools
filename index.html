@@ -1199,6 +1199,25 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
   }
   function parentTab(t) { renderParent(t); }
 
+  var APP_URL = 'https://setroo.github.io/qandeel-tools/';
+
+  function shareApp() {
+    var msg = 'تطبيق مراجعة عبد الرحمن:\n' + APP_URL;
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  }
+  function remindWA() {
+    var lines = ['عبد الرحمن، فاكر مراجعتك؟'];
+    var plan = null;
+    (DATA.exam_plan || []).forEach(function (p) { if (p.date === todayStr()) plan = p; });
+    if (plan) lines.push('خطة اليوم: ' + plan.subject + ' — ' + plan.task);
+    var due = dueIds().length;
+    if (due) lines.push('وعندك ' + due + ' سؤال مراجعة مستحق.');
+    var last = hist[0];
+    if (last) lines.push('آخر محاولة: ' + last.correct + ' من ' + last.total + ' في ' + last.title + '.');
+    lines.push('افتح التطبيق: ' + APP_URL);
+    window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+  }
+
   function parentSummary() {
     var last = hist[0];
     var avg = 0;
@@ -1212,6 +1231,10 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
       '<div class="kv"><span>أسئلة في دورة المراجعة</span><b>' + Object.keys(srs).length + '</b></div>' +
       (draft && draft.status === 'active' ? '<div class="kv"><span>جلسة مفتوحة</span><b>سؤال ' + (draft.idx + 1) + ' من ' + draft.qids.length + '</b></div>' : '') +
       '</div>';
+    h += '<div class="card"><b>مشاركة وتذكير</b>' +
+      '<div class="small muted" style="margin:4px 0 10px">الاتنين بيفتحوا واتساب برسالة جاهزة، وانت اللي بتختار مين وبتبعت بنفسك.</div>' +
+      '<button class="btn accent" onclick="APP.shareApp()">' + ic('share',17) + ' ابعت لينك التطبيق لعبد الرحمن</button>' +
+      '<button class="btn ghost" style="margin-top:8px" onclick="APP.remindWA()">' + ic('clock',17) + ' ابعت تذكير مذاكرة</button></div>';
     if (last) {
       h += '<div class="card"><b>آخر محاولة</b><div class="small muted">' + esc(last.title) + '</div>' +
         '<div class="kv"><span>الدرجة</span><b>' + last.correct + ' / ' + last.total + ' (' + Math.round(last.correct / last.total * 100) + '%)</b></div>' +
@@ -1373,6 +1396,7 @@ select.pick{width:100%;border:1.5px solid var(--line);border-radius:12px;padding
     selfGrade: selfGrade, mic: mic, readQ: readQ, toggleKey: toggleKey, retryWrong: retryWrong,
     shareWA: shareWA, startReview: startReview,
     openParent: openParent, setPin: setPin, checkPin: checkPin, parentTab: parentTab,
+    shareApp: shareApp, remindWA: remindWA,
     openAttempt: openAttempt, override: override, keyList: keyList, changePin: changePin, wipe: wipe,
     _dbg: function () { return { draft: draft, hist: hist, srs: srs, ui: ui }; }
   };
